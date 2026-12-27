@@ -26,7 +26,7 @@ class MeshScenario:
     w_bend: float = 0.0
 
     @torch.enable_grad()
-    def run(self, source, target, *, generator=None):
+    def run(self, source, target, *, generator=None, guard=None):
         V0, faces = source
         goal, goal_faces = target
         if self.num_iters < 1 or self.lr <= 0:
@@ -42,7 +42,7 @@ class MeshScenario:
         schedule = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer, self.num_iters, eta_min=self.lr * 0.05
         )
-        for _ in range(self.num_iters):
+        for step in range(1, self.num_iters + 1):
             optimizer.zero_grad(set_to_none=True)
             V = V0 + delta
             src = sample_surface(V, faces, self.num_samples, generator=generator)
@@ -53,9 +53,15 @@ class MeshScenario:
                     + self.w_laplacian * laplacian_loss(delta, edges))
             if self.w_bend:
                 loss = loss + self.w_bend * bending_loss(V, faces, adjacent)
+            if guard is not None:
+                loss = loss + guard.penalty(V)
             # Independent per-item fits, irrespective of batch size.
             loss.sum().backward()
+            if guard is not None:
+                previous = delta.detach().clone()
             optimizer.step()
+            if guard is not None:
+                guard.project(step, delta, previous)
             schedule.step()
         return V0 + delta.detach()
 

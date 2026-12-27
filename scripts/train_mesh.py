@@ -9,10 +9,10 @@ from hydra.utils import instantiate
 from omegaconf import DictConfig
 
 from rlmd.data.meshes import synthetic_pairs
-from rlmd.evaluation.matchers import FixedMatcher, LearnedMatcher, StochasticLearnedMatcher
+from rlmd.evaluation.matchers import LearnedMatcher, StochasticLearnedMatcher
 from rlmd.evaluation.scenarios.mesh import evaluate_mesh
 from rlmd.evaluation.scenarios.mesh_fixed import mesh_graph, nearest_vertex
-from rlmd.training import METRIC_COLUMNS, BanditObjective, ScalarBaseline
+from rlmd.training import METRIC_COLUMNS, BanditObjective, RematchObjective, ScalarBaseline
 from rlmd.training.mesh import MeshFeatures, MeshReward
 
 
@@ -29,6 +29,7 @@ def train(cfg, output_dir):
     policy = StochasticLearnedMatcher(model, temperature=cfg.temperature)
     opt = torch.optim.Adam(model.parameters(), lr=cfg.lr)
     scenario = instantiate(cfg.fixed)
+    objective_type = BanditObjective if scenario.rematch_every is None else RematchObjective
     baseline = ScalarBaseline("ema", momentum=0.9)
     options = dict(subdivisions=cfg.subdivisions, device=device)
     val_src, val_tgt = synthetic_pairs(
@@ -60,7 +61,7 @@ def train(cfg, output_dir):
             if step:
                 src, tgt = synthetic_pairs(cfg.batch_size, **options)
                 reward = MeshReward(src[1], tgt[1], cfg.reward_samples, cfg.w_normal)
-                objective = BanditObjective(scenario, reward, baseline, cfg.entropy_coef)
+                objective = objective_type(scenario, reward, baseline, cfg.entropy_coef)
                 model.train()
                 opt.zero_grad(set_to_none=True)
                 update = objective.compute(policy, mesh_graph(src), mesh_graph(tgt))
@@ -75,12 +76,12 @@ def train(cfg, output_dir):
                 # subsequent training pairs or policy draws.
                 with torch.random.fork_rng(), torch.no_grad():
                     torch.manual_seed(cfg.eval.seed + 2)
-                    pairs, _, _ = policy(*graphs)
-                    score(step, "sampled", scenario.run(*graphs, FixedMatcher(pairs)))
+                    score(step, "sampled", scenario.run(*graphs, policy))
                 log.flush()
                 if step:
                     torch.save({
                         "feature_extractor_state_dict": model.state_dict(),
+                        "rematch_every": scenario.rematch_every,
                         "temperature": cfg.temperature, "width": cfg.width, "step": step,
                     }, output / "matcher.tmp")
                     (output / "matcher.tmp").replace(output / "matcher.pt")

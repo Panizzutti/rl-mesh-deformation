@@ -4,3 +4,4 @@ lr: 0.12
 momentum: 0.5
 w_edge: 0.3
 w_laplacian: 0.8
+rematch_every: null  # positive integer for repeated decisions during vertex SGD
