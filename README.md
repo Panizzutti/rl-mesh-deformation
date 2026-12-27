@@ -5,6 +5,8 @@
 
 ## 3D triangle meshes
 
+**Quick start** — Run `pixi run python scripts/deform_mesh.py --config-name dolphin_rl` to fit a sphere to the bundled dolphin using the [trained 3D matcher](#3d-learned-matching).
+
 Run from the repository root after `pixi install`. The 3D commands use PyTorch, PyG and trimesh from the existing environment. They can run on CPU without building PyTorch3D. The original 2D commands and full test suite still use PyTorch3D.
 
 ```sh
@@ -29,6 +31,24 @@ Each run saves `deformed.obj` with the source face indices, `preview.png` (disab
 Adam fits vertex offsets using fresh area-weighted triangle samples and bidirectional nearest neighbors each iteration. `scenario.w_edge` penalizes changes in rest lengths, `scenario.w_laplacian` smooths offsets, `scenario.w_normal` aligns matched surface normals and `scenario.w_bend` discourages sharp folds on consistently wound triangles. The aligned mesh, when used, defines the rest shape. The fit keeps connectivity fixed and cannot create holes or guarantee freedom from self-intersections.
 
 The reported `chamfer_sym` averages the two directed mean squared distances. `normal_sym` averages 1 minus the absolute cosine of paired normals. Lower is better for both. The metrics use a separate seed and the same target samples at all stages. Independent surface sampling leaves a nonzero noise floor. Use the same `eval_samples` and `seed` across comparisons. Nearest-neighbor search is tiled for memory, with quadratic work in sample count.
+
+### 3D learned matching
+
+Run the included CPU example with a trained policy, or train another model. The [experiment notes](experiments/mesh3d/README.md) include measurements, limitations and a minimal Linux CPU setup.
+
+```sh
+# End-to-end sphere → dolphin using the bundled checkpoint
+pixi run python scripts/deform_mesh.py --config-name dolphin_rl
+
+# Compare learned, nearest-vertex, and surface-only methods
+pixi run python scripts/deform_mesh.py -m --config-name dolphin_rl method=learned,knn,surface
+
+# Train a new matcher, then use its checkpoint without surface refinement
+pixi run python scripts/train_mesh.py hydra.run.dir=outputs/my_train
+pixi run python scripts/deform_mesh.py method=learned checkpoint=outputs/my_train/matcher.pt
+```
+
+`method=learned` and `method=knn` each assign one target vertex per source vertex. The assignments stay fixed during `fixed.num_iters` steps of SGD. Setting `refine=true` applies surface optimization afterward and logs the intermediate fit as `fixed`. The dolphin preset enables refinement because the initial matching can leave folds. Check `sharp_edges` in the CSV for neighboring faces with normals more than 90° apart. Intentional creases and inconsistent winding can also contribute.
 
 ## Environment Installation
 

@@ -1,0 +1,28 @@
+defaults:
+  - scenario@fixed: mesh_fixed
+  - _self_
+
+seed: 0
+device: auto
+subdivisions: 1
+batch_size: 32
+steps: 200
+width: 32
+temperature: 0.045
+lr: 0.001
+entropy_coef: 0.0001
+reward_samples: 192
+w_normal: 0.02
+eval:
+  every: 25
+  seed: 101
+  batch_size: 16
+  num_samples: 512
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: outputs/train_mesh/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
+  sweep:
+    dir: outputs/train_mesh/multirun/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}

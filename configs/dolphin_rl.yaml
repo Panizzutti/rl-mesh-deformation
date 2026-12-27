@@ -1,0 +1,7 @@
+defaults:
+  - dolphin
+  - _self_
+
+method: learned
+checkpoint: experiments/mesh3d/matcher.pt
+refine: true

@@ -1,3 +1,10 @@
+defaults:
+  - scenario@fixed: mesh_fixed
+  - _self_
+
+method: surface  # surface, knn or learned
+checkpoint: null
+refine: false    # follow knn/learned with surface fitting
 source: sphere
 target: ellipsoid
 subdivisions: 2

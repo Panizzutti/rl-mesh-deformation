@@ -160,3 +160,11 @@ def align_moments(source, target):
     mu, src_root = centered_root(source)
     goal, tgt_root = centered_root(target)
     return (source - mu) @ torch.linalg.solve(src_root, tgt_root) + goal
+
+
+def sharp_edge_count(V, faces):
+    """Count manifold edges whose incident face normals differ by over 90°."""
+    i, j = adjacent_faces(faces).unbind(dim=1)
+    a, b, c = V[:, faces].unbind(dim=2)
+    normals = torch.linalg.cross(b - a, c - a)
+    return ((normals[:, i] * normals[:, j]).sum(-1) < 0).sum(-1)
