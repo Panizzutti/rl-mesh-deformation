@@ -1,0 +1,12 @@
+defaults:
+  - deform_mesh
+  - _self_
+
+target: dolphin.obj
+subdivisions: 3
+align: true
+scenario:
+  num_iters: 350
+  lr: 0.004
+  w_bend: 0.0015
+  w_edge: 0.05

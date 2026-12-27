@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 import torch
-from pytorch3d.ops import knn_points
 
 
 @dataclass
@@ -32,6 +31,8 @@ def knn_match(P_src, n_src, P_tgt, n_tgt, bidirectional=True):
     Returns:
         list of Matching objects.
     """
+    from pytorch3d.ops import knn_points
+
     B, N_src, _ = P_src.shape
     N_tgt = P_tgt.shape[1]
     device = P_src.device

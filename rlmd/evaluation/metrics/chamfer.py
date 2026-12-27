@@ -1,7 +1,6 @@
 from typing import Dict, Optional, Tuple
 
 import torch
-from pytorch3d.loss import chamfer_distance
 
 from rlmd.ops.sampling import sample_points_from_polylines
 
@@ -58,6 +57,8 @@ class ChamferMetric:
         src_n: Optional[torch.Tensor] = None,
         tgt_n: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+        from pytorch3d.loss import chamfer_distance
+
         d, dn = chamfer_distance(
             x=src,
             y=tgt,

@@ -3,6 +3,33 @@
 
 # rl-mesh-deformation
 
+## 3D triangle meshes
+
+Run from the repository root after `pixi install`. The 3D commands use PyTorch, PyG and trimesh from the existing environment. They can run on CPU without building PyTorch3D. The original 2D commands and full test suite still use PyTorch3D.
+
+```sh
+# Sphere to ellipsoid
+pixi run python scripts/deform_mesh.py
+
+# Sphere to the included dolphin, with a coarse affine initialization
+pixi run python scripts/deform_mesh.py --config-name dolphin
+
+# Custom pair, already in the same coordinate system
+pixi run python scripts/deform_mesh.py source=a.obj target=b.obj normalize=false
+
+# Compare multiple settings with Hydra
+pixi run python scripts/deform_mesh.py -m target=box,ellipsoid scenario.w_edge=0.05,0.2 seed=0,1
+pixi run pytest -q tests/test_mesh*.py
+```
+
+Inputs can be `sphere`, `ellipsoid`, `box` or local triangle meshes readable by trimesh. `subdivisions` sets the resolution of procedural meshes. Different source and target connectivity and vertex counts are fine. By default each mesh is centered at its own vertex mean and uniformly scaled to unit maximum radius. **The exported OBJ uses the resulting coordinate system.** Set `normalize=false` to keep input units and tune the learning rate to your scale.
+
+Each run saves `deformed.obj` with the source face indices, `preview.png` (disable with `preview=false`), a long-format `results.csv` and the Hydra configuration. Single runs go under `outputs/deform_mesh/` or an explicit `hydra.run.dir=...`. For large changes in aspect ratio, `align=true` first matches vertex means and covariances. The extra `aligned` row separates this step from local deformation. Uneven tessellation influences this initialization.
+
+Adam fits vertex offsets using fresh area-weighted triangle samples and bidirectional nearest neighbors each iteration. `scenario.w_edge` penalizes changes in rest lengths, `scenario.w_laplacian` smooths offsets, `scenario.w_normal` aligns matched surface normals and `scenario.w_bend` discourages sharp folds on consistently wound triangles. The aligned mesh, when used, defines the rest shape. The fit keeps connectivity fixed and cannot create holes or guarantee freedom from self-intersections.
+
+The reported `chamfer_sym` averages the two directed mean squared distances. `normal_sym` averages 1 minus the absolute cosine of paired normals. Lower is better for both. The metrics use a separate seed and the same target samples at all stages. Independent surface sampling leaves a nonzero noise floor. Use the same `eval_samples` and `seed` across comparisons. Nearest-neighbor search is tiled for memory, with quadratic work in sample count.
+
 ## Environment Installation
 
 Install `pixi`: https://pixi.prefix.dev/latest/installation/

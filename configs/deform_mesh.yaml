@@ -1,0 +1,27 @@
+source: sphere
+target: ellipsoid
+subdivisions: 2
+normalize: true
+align: false
+device: auto
+seed: 0
+eval_samples: 4096
+preview: true
+
+scenario:
+  _target_: rlmd.evaluation.scenarios.mesh.MeshScenario
+  num_iters: 150
+  num_samples: 1024
+  lr: 0.03
+  w_edge: 0.1
+  w_laplacian: 1.0
+  w_normal: 0.0
+  w_bend: 0.0
+
+hydra:
+  job:
+    chdir: false
+  sweep:
+    dir: outputs/deform_mesh/multirun/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
+  run:
+    dir: outputs/deform_mesh/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
