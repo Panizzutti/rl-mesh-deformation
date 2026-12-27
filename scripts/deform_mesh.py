@@ -1,5 +1,6 @@
 """Deform a triangle mesh and write OBJ, before/after metrics and a preview."""
 import csv
+import json
 from pathlib import Path
 
 import hydra
@@ -21,7 +22,12 @@ def run(cfg, output_dir):
         device = "cuda" if torch.cuda.is_available() else "cpu"
     options = dict(subdivisions=cfg.subdivisions, normalize=cfg.normalize, device=device)
     source = load_mesh(cfg.source, **options)
-    target = load_mesh(cfg.target, **options)
+    if cfg.target in ("antlers", "horseshoe", "twisted_star", "quadruped", "torus"):
+        from rlmd.data.stress import stress_target
+
+        target = stress_target(cfg.target, seed=cfg.seed, device=device)
+    else:
+        target = load_mesh(cfg.target, **options)
     rng = torch.Generator(device=device).manual_seed(cfg.seed)
     start = source
     stages = [("initial", source)]
@@ -30,21 +36,38 @@ def run(cfg, output_dir):
         stages.append(("aligned", start))
     if cfg.method not in ("surface", "knn", "learned"):
         raise ValueError("method must be surface, knn or learned")
+    matcher = None
     if cfg.method != "surface":
         matcher = nearest_vertex if cfg.method == "knn" else load_mesh_matcher(cfg.checkpoint)
-        fixed = instantiate(cfg.fixed)
-        prediction = fixed.run(mesh_graph(start), mesh_graph(target), matcher)
-        start = (prediction, source[1])
-        if cfg.refine:
-            stages.append(("fixed", start))
-    if cfg.method == "surface" or cfg.refine:
-        final = instantiate(cfg.scenario).run(start, target, generator=rng)
+    fixed = instantiate(cfg.fixed)
+    if cfg.guarded:
+        from rlmd.evaluation.guarded import guarded_fit
+        from rlmd.evaluation.mesh_quality import mesh_quality
+
+        if not cfg.refine:
+            raise ValueError("Guarded mode requires refine=true")
+        final, metadata = guarded_fit(
+            source, start, target, matcher, fixed, instantiate(cfg.scenario), generator=rng,
+        )
         deformed = (final, source[1])
+        metadata.update(mesh_quality(*deformed))
+        print("Guard diagnostics", metadata)
     else:
-        deformed = start
+        if matcher is not None:
+            prediction = fixed.run(mesh_graph(start), mesh_graph(target), matcher)
+            start = (prediction, source[1])
+            if cfg.refine:
+                stages.append(("fixed", start))
+        if cfg.method == "surface" or cfg.refine:
+            final = instantiate(cfg.scenario).run(start, target, generator=rng)
+            deformed = (final, source[1])
+        else:
+            deformed = start
 
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
+    if cfg.guarded:
+        (output / "quality.json").write_text(json.dumps(metadata, indent=2) + "\n")
     vertices, faces = deformed
     save_mesh(output / "deformed.obj", vertices[0], faces)
     with (output / "results.csv").open("w", newline="") as stream:

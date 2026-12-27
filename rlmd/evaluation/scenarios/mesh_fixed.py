@@ -61,7 +61,7 @@ class MeshFixedScenario:
             if step % interval == 0:
                 current = (V0 + delta).detach()
                 boundaries.append(current)
-                action = matcher((current, *src[1:]), tgt)
+                action = matcher((current, *src[1:]), (goal, *tgt[1:]))
                 if isinstance(action, tuple):
                     pairs, log_prob, entropy = action
                     log_probs.append(log_prob)

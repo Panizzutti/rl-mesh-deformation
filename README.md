@@ -3,6 +3,34 @@
 
 # rl-mesh-deformation
 
+## 3D robustness study
+
+[Open in Google Colab](https://colab.research.google.com/github/Panizzutti/rl-mesh-deformation/blob/experiments/3d-robust/notebooks/mesh_3d_colab.ipynb) · [Study design](experiments/robustness/protocol.md) · [Measured results](experiments/robustness/results.md) · [Per-run data](experiments/robustness/runs.csv)
+
+Run the following commands at the repository root after `pixi install`. For the minimal CPU setup in the [original experiment notes](experiments/mesh3d/README.md), also install `scikit-image`.
+
+```sh
+# Three learned decisions on a bent tube, followed by surface refinement
+pixi run python scripts/deform_mesh.py --config-name robust target=horseshoe seed=10
+
+# Compare one vs three matches on the same input
+pixi run python scripts/deform_mesh.py -m --config-name robust \
+  target=antlers seed=10 fixed.rematch_every=null,4
+
+# Train a new policy using per-decision returns
+pixi run python scripts/train_mesh.py fixed.rematch_every=4
+
+# Reproduce the full CPU study, or run a small integration check
+pixi run python scripts/benchmark_mesh.py workers=4
+pixi run python scripts/benchmark_mesh.py 'seeds=[0]' scenario.num_iters=2 eval_samples=256
+```
+
+The `robust` preset expects one closed, outward-oriented mesh on each side with the same topology. It preserves source face indices. Use `target=antlers`, `horseshoe`, `twisted_star`, `quadruped` or a local path. Procedural challenges are randomized and normalized by construction. A sphere cannot deform into a torus by moving vertices alone. Running `target=torus` tests the explicit topology rejection.
+
+The learned phase takes 12 SGD steps. With `fixed.rematch_every=4` it recomputes policy correspondences on the current mesh at steps 0, 4 and 8 while preserving optimizer momentum. `null` fixes the original matches for all 12 steps. Both options subsequently resample and update nearest neighbors at every surface-refinement step. For multi-decision training the existing REINFORCE objective uses terminal reward minus the reward at the start of each interval with an EMA baseline. The pretrained checkpoint was trained with one decision. Set the interval explicitly when evaluating your own checkpoint.
+
+Guarded fits write `quality.json` alongside the mesh, preview and CSV. Inspect the selected stage, discarded updates, crossings and worst triangle quality. An initialization or proposal may be selected if refinement fails to improve the validation score. A fallback to the aligned sphere is counted as a failure. The detector excludes coplanar overlaps, contact at boundaries and intersections involving incident edges. No finite set of checks guarantees a valid fit.
+
 ## 3D triangle meshes
 
 **Quick start** — Run `pixi run python scripts/deform_mesh.py --config-name dolphin_rl` to fit a sphere to the bundled dolphin using the [trained 3D matcher](#3d-learned-matching).

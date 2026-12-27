@@ -5,6 +5,7 @@ defaults:
 method: surface  # surface, knn or learned
 checkpoint: null
 refine: false    # follow knn/learned with surface fitting
+guarded: false
 source: sphere
 target: ellipsoid
 subdivisions: 2

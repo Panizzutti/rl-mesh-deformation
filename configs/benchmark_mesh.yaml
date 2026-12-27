@@ -1,0 +1,13 @@
+defaults:
+  - dolphin_rl
+  - _self_
+
+device: cpu
+seeds: [10, 11, 12, 13, 14]
+workers: 1
+# Only load saved per-case JSON files when rebuilding a report.
+report_from: null
+
+hydra:
+  run:
+    dir: outputs/benchmark_mesh/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}

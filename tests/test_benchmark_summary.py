@@ -67,3 +67,23 @@ def test_incomplete_or_duplicate_grid_rejected():
         summarize([*rows, rows[0]])
     with pytest.raises(ValueError, match="Missing run"):
         summarize(rows[4:])  # all methods absent for a resolution
+
+
+def test_supplemental_comparison_uses_one_match_as_reference():
+    rows = _runs()
+    single = [r for r in rows if r["method"] == "guarded_rl"]
+    stages = [dict(r, method=m) for r in single for m in ("initial", "aligned")]
+    repeated = [dict(r, method="rematch", chamfer_sym=1, failed=1, crossings=1,
+                     rejected=2, proposal_weight=0) for r in single]
+    report = summarize(rows + stages + repeated)
+    assert "| Initial sphere | 0 |" in report and "| Aligned sphere | 0 |" in report
+    assert "| Guarded RL (3 matches) | 8 | 0 | 8 | 1 |" in report
+    assert ("| Guarded RL (3 matches) | Guarded RL (1 match) | +100.0 [+100.0, +100.0] | "
+            "8/8 | -1 [-1, -1] | 0.500 [0.500, 0.500] |") in report
+    assert "| Guarded RL (1 match) | RL + refinement | -100.0" in report
+    assert "| antlers | 162 | 0/2 · 5 | 2/2 · 4 | 0/2 · 1 | 0/2 · 2 | 2/2 · 1 |" in report
+    assert "Guarded RL (3 matches) rejected 16 refinement checkpoints" in report
+    assert "Guarded RL (3 matches) discarded the proposal in 8 of 8 runs" in report
+    assert "3 matches" not in summarize(rows)
+    with pytest.raises(ValueError, match="Missing run.*rematch"):
+        summarize(rows + repeated[:-1])

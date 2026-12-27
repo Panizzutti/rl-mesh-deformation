@@ -93,7 +93,7 @@ def sphere_candidates(source, target):
     V, F = source
     Y, G = target
     sphere = V[0].detach().cpu().double().numpy()
-    sphere -= sphere.mean(axis=0)
+    sphere = sphere - sphere.mean(axis=0)
     radii = np.linalg.norm(sphere, axis=1)
     if np.ptp(radii) > 1e-4 * radii.max():
         return

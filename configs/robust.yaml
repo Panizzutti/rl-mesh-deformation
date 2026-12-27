@@ -1,0 +1,8 @@
+defaults:
+  - dolphin_rl
+  - _self_
+
+target: horseshoe
+guarded: true
+fixed:
+  rematch_every: 4

@@ -11,7 +11,7 @@ _METHODS = {
     "guarded_surface": "Guarded surface",
     "guarded_rl": "Guarded RL",
 }
-_NAMES = _STAGES | _METHODS
+_NAMES = _STAGES | _METHODS | {"rematch": "Guarded RL (3 matches)"}
 _LEVELS = {2: 162, 3: 642}
 _METRICS = ("chamfer_sym", "normal_sym", "p95", "crossings", "sharp_edges", "min_quality", "seconds")
 
@@ -31,7 +31,7 @@ def _grid(rows):
     families = sorted({key[0] for key in indexed})
     seeds = sorted({key[1] for key in indexed})
     present = {key[3] for key in indexed}
-    methods = [m for m in _STAGES if m in present] + list(_METHODS)
+    methods = [m for m in _NAMES if m in present or m in _METHODS]
     keys = list(product(families, seeds, _LEVELS, methods))
     for key in keys:
         if key not in indexed:
@@ -94,6 +94,12 @@ def _mean(values):
 def summarize(rows: list[dict]) -> str:
     """Summarize numeric or CSV rows, excluding the separate torus experiment."""
     families, seeds, data = _grid(rows)
+    methods = [m for m in data if m not in _STAGES]
+    names = _NAMES.copy()
+    comparisons = [("guarded_rl", "rl"), ("guarded_rl", "guarded_surface")]
+    if "rematch" in data:
+        names["guarded_rl"] = "Guarded RL (1 match)"
+        comparisons.append(("rematch", "guarded_rl"))
     n = len(families) * len(seeds)
     lines = [
         "## Robustness results", "",
@@ -104,7 +110,7 @@ def summarize(rows: list[dict]) -> str:
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for method, stats in data.items():
-        name = _NAMES[method]
+        name = names[method]
         scored = np.isfinite(stats["chamfer_sym"]).sum()
         means = " | ".join(_mean(stats[k]) for k in _METRICS)
         lines.append(f"| {name} | {stats['failed'].sum()} | {stats['fallback'].sum()} | {scored} | {means} |")
@@ -116,38 +122,47 @@ def summarize(rows: list[dict]) -> str:
         "95th percentile of target-to-fit distances. Folds count edges with adjacent normals "
         "over 90° apart. Min quality averages the worst triangle quality per fit.",
     ]
-    for method in ("guarded_surface", "guarded_rl"):
+    if "rematch" in data:
+        lines += [
+            "",
+            "The supplemental comparison measures the change from one matching decision to three "
+            "with the same frozen policy and 12 proposal steps. "
+            "The three-match variant recomputes correspondences at zero-based steps 0, 4 and 8. "
+            "The one-match variant uses the first correspondences for all 12 steps.",
+        ]
+    for method in ("guarded_surface", "guarded_rl", "rematch"):
+        if method not in data:
+            continue
         rejected = data[method]["rejected"]
         known = rejected[np.isfinite(rejected)]
         if len(known):
-            lines += ["", f"{_NAMES[method]} rejected {int(known.sum())} refinement checkpoints "
+            lines += ["", f"{names[method]} rejected {int(known.sum())} refinement checkpoints "
                       f"across {len(known)} runs. The share of runs with rejections was "
                       f"{np.count_nonzero(known)/len(known):.1%}."]
-    weights = data["guarded_rl"]["proposal_weight"]
-    if np.isfinite(weights).any():
-        lines += ["", f"Guarded RL discarded the proposal in {(weights == 0).sum()} of "
-                  f"{np.isfinite(weights).sum()} runs with recorded proposal weights."]
+        weights = data[method]["proposal_weight"]
+        if method != "guarded_surface" and np.isfinite(weights).any():
+            lines += ["", f"{names[method]} discarded the proposal in {(weights == 0).sum()} of "
+                      f"{np.isfinite(weights).sum()} runs with recorded proposal weights."]
     lines += [
         "",
         "### Paired comparisons", "",
-        "| Reference | Δ failure rate (pp) | Scored pairs | Δ Chamfer | Chamfer ratio |",
-        "| --- | ---: | ---: | ---: | ---: |",
+        "| Candidate | Reference | Δ failure rate (pp) | Scored pairs | Δ Chamfer | Chamfer ratio |",
+        "| --- | --- | ---: | ---: | ---: | ---: |",
     ]
-    guarded = data["guarded_rl"]
-    for method in ("rl", "guarded_surface"):
-        ref = data[method]
-        _, failures = _paired(guarded["failed"], ref["failed"])
-        count, scores = _paired(guarded["chamfer_sym"], ref["chamfer_sym"])
+    for candidate, reference in comparisons:
+        test, ref = data[candidate], data[reference]
+        _, failures = _paired(test["failed"], ref["failed"])
+        count, scores = _paired(test["chamfer_sym"], ref["chamfer_sym"])
         change = _interval(100 * (failures[:, 0] - failures[:, 1]), "+.1f")
         delta = _interval(scores[:, 0] - scores[:, 1], "+.4g")
         with np.errstate(divide="ignore", invalid="ignore"):
             ratio = _interval(scores[:, 0] / scores[:, 1], ".3f")
-        lines.append(f"| {_METHODS[method]} | {change} | {count}/{2*n} | {delta} | {ratio} |")
+        lines.append(f"| {names[candidate]} | {names[reference]} | {change} | {count}/{2*n} | {delta} | {ratio} |")
     lines += [
         "",
-        "Differences subtract the reference from guarded RL. Failure changes use percentage points. "
-        "Ratios divide guarded RL’s mean Chamfer by the reference mean. Negative differences "
-        "and ratios below one favor guarded RL.",
+        "Differences subtract the reference from the candidate. Failure changes use percentage points. "
+        "Ratios divide the candidate’s mean Chamfer by the reference mean. Negative differences "
+        "and ratios below one favor the candidate.",
         "",
         "Each target averages its two resolutions. Chamfer uses only resolutions with finite "
         "scores for both methods. We weight available targets equally within families and "
@@ -158,14 +173,14 @@ def summarize(rows: list[dict]) -> str:
         "",
         "### Failures and mean Chamfer by family and resolution", "",
         "Each cell shows failures / runs followed by mean Chamfer.", "",
-        "| Family | Vertices | " + " | ".join(_METHODS.values()) + " |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
+        "| Family | Vertices | " + " | ".join(names[m] for m in methods) + " |",
+        "| --- |" + " ---: |" * (1 + len(methods)),
     ]
     for i, family in enumerate([*families, "All"]):
         for j, vertices in enumerate(_LEVELS.values()):
             idx = (i if i < len(families) else slice(None), slice(None), j)
             cells = []
-            for method in _METHODS:
+            for method in methods:
                 stats = data[method]
                 failed = stats["failed"][idx]
                 cells.append(f"{failed.sum()}/{failed.size} · {_mean(stats['chamfer_sym'][idx])}")
