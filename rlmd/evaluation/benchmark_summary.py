@@ -112,7 +112,10 @@ def summarize(rows: list[dict]) -> str:
     for method, stats in data.items():
         name = names[method]
         scored = np.isfinite(stats["chamfer_sym"]).sum()
-        means = " | ".join(_mean(stats[k]) for k in _METRICS)
+        means = " | ".join(
+            "n/a" if method in _STAGES and k == "seconds" else _mean(stats[k])
+            for k in _METRICS
+        )
         lines.append(f"| {name} | {stats['failed'].sum()} | {stats['fallback'].sum()} | {scored} | {means} |")
     lines += [
         "",
@@ -120,7 +123,9 @@ def summarize(rows: list[dict]) -> str:
         "The scored column counts finite Chamfer values. Metric means include all finite measurements, "
         "even for failed fits. Chamfer is the symmetric mean squared distance. P95 is the "
         "95th percentile of target-to-fit distances. Folds count edges with adjacent normals "
-        "over 90° apart. Min quality averages the worst triangle quality per fit.",
+        "over 90° apart. Min quality averages the worst triangle quality per fit. "
+        "Seconds exclude preparation and scoring. Preparation time for the two reference "
+        "spheres was not measured.",
     ]
     if "rematch" in data:
         lines += [
@@ -142,7 +147,13 @@ def summarize(rows: list[dict]) -> str:
         weights = data[method]["proposal_weight"]
         if method != "guarded_surface" and np.isfinite(weights).any():
             lines += ["", f"{names[method]} discarded the proposal in {(weights == 0).sum()} of "
-                      f"{np.isfinite(weights).sum()} runs with recorded proposal weights."]
+                      f"{np.isfinite(weights).sum()} runs before refinement."]
+        choices = [r["selected"] for r in rows if r["method"] == method and r.get("selected")]
+        if choices:
+            lines += ["", f"{names[method]} returned the initialization in "
+                      f"{choices.count('initialization')} of {len(choices)} final selections, "
+                      f"the proposal in {choices.count('proposal')} and the refined mesh in "
+                      f"{choices.count('refined')}."]
     lines += [
         "",
         "### Paired comparisons", "",

@@ -4,27 +4,33 @@
 
 | Method | Failed | Fallbacks | Scored | Chamfer | Normal | P95 | Crossings | Folds | Min quality | Seconds |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Initial sphere | 0 | 0 | 40 | 0.2035 | 0.3488 | 0.627 | 0 | 0 | 0.9761 | 5.934e-07 |
-| Aligned sphere | 0 | 0 | 40 | 0.0128 | 0.3918 | 0.1943 | 0 | 0 | 0.4952 | 1.246e-06 |
+| Initial sphere | 0 | 0 | 40 | 0.2035 | 0.3488 | 0.627 | 0 | 0 | 0.9761 | n/a |
+| Aligned sphere | 0 | 0 | 40 | 0.0128 | 0.3918 | 0.1943 | 0 | 0 | 0.4952 | n/a |
 | Surface | 14 | 0 | 40 | 0.004261 | 0.2502 | 0.07298 | 24.18 | 1.9 | 0.1908 | 6.363 |
 | RL + refinement | 21 | 0 | 40 | 0.004571 | 0.2715 | 0.07427 | 91.08 | 3.825 | 0.0706 | 6.178 |
 | Guarded surface | 0 | 0 | 40 | 0.001093 | 0.1553 | 0.0603 | 0 | 23.1 | 0.1882 | 8.329 |
 | Guarded RL (1 match) | 0 | 0 | 40 | 0.001114 | 0.1561 | 0.06086 | 0 | 19.35 | 0.1744 | 8.196 |
 | Guarded RL (3 matches) | 0 | 0 | 40 | 0.001141 | 0.1566 | 0.06148 | 0 | 20.12 | 0.1697 | 8.136 |
 
-Failures include geometric failures, fallbacks and missing Chamfer scores. The scored column counts finite Chamfer values. Metric means include all finite measurements, even for failed fits. Chamfer is the symmetric mean squared distance. P95 is the 95th percentile of target-to-fit distances. Folds count edges with adjacent normals over 90° apart. Min quality averages the worst triangle quality per fit.
+Failures include geometric failures, fallbacks and missing Chamfer scores. The scored column counts finite Chamfer values. Metric means include all finite measurements, even for failed fits. Chamfer is the symmetric mean squared distance. P95 is the 95th percentile of target-to-fit distances. Folds count edges with adjacent normals over 90° apart. Min quality averages the worst triangle quality per fit. Seconds exclude preparation and scoring. Preparation time for the two reference spheres was not measured.
 
 The supplemental comparison measures the change from one matching decision to three with the same frozen policy and 12 proposal steps. The three-match variant recomputes correspondences at zero-based steps 0, 4 and 8. The one-match variant uses the first correspondences for all 12 steps.
 
 Guarded surface rejected 108 refinement checkpoints across 40 runs. The share of runs with rejections was 25.0%.
 
+Guarded surface returned the initialization in 3 of 40 final selections, the proposal in 0 and the refined mesh in 37.
+
 Guarded RL (1 match) rejected 105 refinement checkpoints across 40 runs. The share of runs with rejections was 27.5%.
 
-Guarded RL (1 match) discarded the proposal in 0 of 40 runs with recorded proposal weights.
+Guarded RL (1 match) discarded the proposal in 0 of 40 runs before refinement.
+
+Guarded RL (1 match) returned the initialization in 1 of 40 final selections, the proposal in 0 and the refined mesh in 39.
 
 Guarded RL (3 matches) rejected 109 refinement checkpoints across 40 runs. The share of runs with rejections was 27.5%.
 
-Guarded RL (3 matches) discarded the proposal in 0 of 40 runs with recorded proposal weights.
+Guarded RL (3 matches) discarded the proposal in 0 of 40 runs before refinement.
+
+Guarded RL (3 matches) returned the initialization in 3 of 40 final selections, the proposal in 0 and the refined mesh in 37.
 
 ### Paired comparisons
 

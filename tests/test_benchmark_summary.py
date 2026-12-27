@@ -39,11 +39,12 @@ def test_crashes_count_as_failures_and_drop_only_the_missing_pair():
 
 def test_guard_metadata_distinguishes_rejections_from_fallbacks():
     rows = _runs()
-    rows[3].update(rejected=4, proposal_weight=0)
-    rows[7].update(rejected=0, proposal_weight=.5)
+    rows[3].update(rejected=4, proposal_weight=0, selected="initialization")
+    rows[7].update(rejected=0, proposal_weight=.5, selected="refined")
     report = summarize(rows)
     assert "Guarded RL rejected 4 refinement checkpoints across 2 runs" in report
     assert "discarded the proposal in 1 of 2 runs" in report
+    assert "Guarded RL returned the initialization in 1 of 2 final selections" in report
     assert "| Guarded RL | 0 | 0 | 8 |" in report
 
 
@@ -77,6 +78,7 @@ def test_supplemental_comparison_uses_one_match_as_reference():
                      rejected=2, proposal_weight=0) for r in single]
     report = summarize(rows + stages + repeated)
     assert "| Initial sphere | 0 |" in report and "| Aligned sphere | 0 |" in report
+    assert "n/a" in next(line for line in report.splitlines() if line.startswith("| Initial sphere"))
     assert "| Guarded RL (3 matches) | 8 | 0 | 8 | 1 |" in report
     assert ("| Guarded RL (3 matches) | Guarded RL (1 match) | +100.0 [+100.0, +100.0] | "
             "8/8 | -1 [-1, -1] | 0.500 [0.500, 0.500] |") in report
