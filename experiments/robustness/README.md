@@ -26,6 +26,14 @@ All three distance columns are lower-is-better averages, including fits with geo
 
 The three columns show the original one-decision fit, guarded one-decision fit and target for seed 10. Every family is shown. See [the full report](results.md) for all seeds, resolution breakdowns, checkpoint rejections and failure definitions in the [protocol](protocol.md).
 
+## How much does one shape matter?
+
+The apparent advantage for three decisions at 642 vertices depends on quadruped seed 14. Removing that target changes the mean from 4.8% better to 0.7% worse than one decision at this resolution. This is a post hoc sensitivity check. All headline results retain the target.
+
+![One and three decisions at both resolutions, with the most influential quadruped target](quadruped.png)
+
+At 162 vertices, the repeated fit rejected all 14 refinement checkpoints and returned the radial initialization. At 642 vertices the repeated fit accepted a quarter of the proposed move and returned a refined mesh with lower error. Both fits still merge legs. The case shows why we report the selected stage and inspect the meshes alongside the numerical scores.
+
 ## Exploratory follow-up with a policy trained for three decisions
 
 We also trained [a second network](rematch.pt) on synthetic bent ellipsoids for 200 updates with seed 0. It used the same batch size and 12 inner steps with three policy decisions per trajectory. On 16 held-out synthetic pairs its sampled-policy mean squared Chamfer fell from 0.094113 to 0.019979. The greedy policy changed only from 0.005117 to 0.005102.
@@ -40,8 +48,9 @@ Run at the repository root in the project environment. The study used Linux CPU 
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 pixi run python scripts/benchmark_mesh.py workers=4 hydra.run.dir=outputs/paired
 pixi run python scripts/benchmark_mesh.py report_from=outputs/paired/cases
+pixi run python experiments/robustness/rematching.py --cases outputs/paired/cases
 pixi run python scripts/train_mesh.py seed=0 fixed.rematch_every=4 hydra.run.dir=outputs/three
 pixi run python scripts/benchmark_mesh.py workers=4 checkpoint=experiments/robustness/rematch.pt hydra.run.dir=outputs/retrained
 ```
 
-The last command reruns every method with the second network for the learned variants. Use only its `method=rematch` rows for the follow-up, pairing on `family`, `seed` and `subdivisions`. The two reference rows record assignment overhead in the raw seconds column. The report omits these times. The main and follow-up runs used concurrent workers, so timing comparisons are approximate.
+The rematching script recomputes paired contrasts from the two published CSVs. Omit `--cases` to skip rendering the quadruped. The last command reruns every method with the second network for the learned variants. Use only its `method=rematch` rows for the follow-up, pairing on `family`, `seed` and `subdivisions`. The two reference rows record assignment overhead in the raw seconds column. The report omits these times. The main and follow-up runs used concurrent workers, so timing comparisons are approximate.

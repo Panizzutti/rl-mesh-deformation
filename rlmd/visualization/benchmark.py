@@ -25,7 +25,7 @@ def _camera(target):
     return np.column_stack((right, np.cross(front, right), front))
 
 
-def save_comparison(path, rows):
+def save_comparison(path, rows, *, headers=("RL + refinement", "Guarded fit", "Target")):
     """Write a PNG with rows of (label, baseline, robust, target).
 
     Meshes are unbatched (vertices, faces) tensor pairs. Camera, translation,
@@ -39,7 +39,7 @@ def save_comparison(path, rows):
     axes = fig.subplots(len(rows), 3, squeeze=False)
     fig.subplots_adjust(left=0.16, right=0.995, bottom=0, top=1 - 0.55 / height,
                         wspace=0, hspace=0)
-    for ax, title in zip(axes[0], ("RL + refinement", "Guarded fit", "Target")):
+    for ax, title in zip(axes[0], headers, strict=True):
         ax.set_title(title, fontsize=14, weight="bold", color="#163042", pad=10)
 
     for row, (label, baseline, robust, target) in enumerate(rows):
